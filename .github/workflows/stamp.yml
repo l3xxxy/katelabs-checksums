@@ -1,0 +1,46 @@
+name: timestamps
+on:
+  push:
+    branches: [main]
+    paths: [checksums.csv]
+  schedule:
+    - cron: '30 6 * * *' # completes the proofs of earlier days
+permissions:
+  contents: write
+concurrency: timestamps
+jobs:
+  stamp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install opentimestamps-client==0.7.2
+      - name: One file per day, never rewritten
+        run: |
+          [ -f checksums.csv ] || exit 0
+          mkdir -p days
+          header=$(head -n 1 checksums.csv)
+          tail -n +2 checksums.csv | while IFS= read -r line; do
+            f="days/${line%%,*}.csv"
+            [ -e "$f" ] || printf '%s\n%s\n' "$header" "$line" > "$f"
+          done
+      - name: Stamp new days
+        run: |
+          shopt -s nullglob
+          new=()
+          for f in days/*.csv; do [ -e "$f.ots" ] || new+=("$f"); done
+          [ ${#new[@]} -eq 0 ] || ots stamp "${new[@]}"
+      - name: Complete earlier proofs
+        run: |
+          shopt -s nullglob
+          for f in days/*.ots; do grep -qa 'https://' "$f" && ots upgrade "$f" || true; done
+          rm -f days/*.bak
+      - name: Save
+        run: |
+          git config user.name katelabs-checksums
+          git config user.email actions@users.noreply.github.com
+          [ -d days ] || exit 0
+          git add days
+          git diff --cached --quiet || { git commit -m 'timestamps'; git pull --rebase; git push; }
