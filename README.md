@@ -23,11 +23,11 @@ anything about the time before it, and in particular not since 2024, when the ar
 | `chain_hash` | SHA-256 of the previous line's `chain_hash` followed by this `day_hash`, as text; before the first day stand 64 zeros |
 | `computed_at` | the actual time of computation, UTC |
 
-`days/YYYY-MM-DD.csv` repeats the line of one day. `days/YYYY-MM-DD.csv.ots` is its
+`days/YYYY/YYYY-MM-DD.csv` repeats the line of one day. `days/YYYY/YYYY-MM-DD.csv.ots` is its
 [OpenTimestamps](https://opentimestamps.org) proof. A commit date can be forged; a timestamp anchored in
 the Bitcoin blockchain cannot. A new proof is completed within about a day, once it is in a block.
 
-    ots verify days/2026-12-28.csv.ots
+    ots verify days/2026/2026-12-28.csv.ots
 
 ## How a day is computed
 
