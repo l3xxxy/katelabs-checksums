@@ -5,6 +5,7 @@ on:
     paths: [checksums.csv]
   schedule:
     - cron: '30 6 * * *' # completes the proofs of earlier days
+  workflow_dispatch:
 permissions:
   contents: write
 concurrency: timestamps
@@ -32,15 +33,24 @@ jobs:
           new=()
           for f in days/*.csv; do [ -e "$f.ots" ] || new+=("$f"); done
           [ ${#new[@]} -eq 0 ] || ots stamp "${new[@]}"
-      - name: Complete earlier proofs
-        run: |
-          shopt -s nullglob
-          for f in days/*.ots; do grep -qa 'https://' "$f" && ots upgrade "$f" || true; done
-          rm -f days/*.bak
       - name: Save
         run: |
           git config user.name katelabs-checksums
           git config user.email actions@users.noreply.github.com
           [ -d days ] || exit 0
           git add days
-          git diff --cached --quiet || { git commit -m 'timestamps'; git pull --rebase; git push; }
+          git diff --cached --quiet || { git commit -qm 'timestamps'; git pull -q --rebase; git push -q; }
+      # Bitcoin confirms a timestamp some hours later. A complete proof holds the tag of a Bitcoin attestation.
+      - name: Complete earlier proofs
+        if: github.event_name != 'push'
+        run: |
+          shopt -s nullglob
+          for f in days/*.ots; do
+            LC_ALL=C grep -qaP '\x05\x88\x96\x0d\x73\xd7\x19\x01' "$f" || printf '%s\0' "$f"
+          done | xargs -0 -r -P 6 -n 20 ots upgrade || true
+          rm -f days/*.bak
+      - name: Save completed proofs
+        if: github.event_name != 'push'
+        run: |
+          git add days
+          git diff --cached --quiet || { git commit -qm 'timestamps'; git pull -q --rebase; git push -q; }
